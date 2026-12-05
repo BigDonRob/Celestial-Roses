@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orbital Rose Generator</title>
+  <meta name="description" content="Draw the geometric roses traced by any two planets, Pluto, or the moons of Jupiter. Tune line density live and export as PNG.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true">&#10042;</span> Orbital Rose <small>generator</small></div>
+    <div class="top-actions">
+      <button id="btnRandom" class="btn" title="Open a random pair from the current system">Random pair</button>
+      <button id="btnLink" class="btn" title="Copy a link that reproduces this exact design">Copy link</button>
+      <button id="btnHide" class="btn" title="Hide the interface and show only the rose">Hide interface</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="stage" aria-label="Orbital rose">
+      <canvas id="rose"></canvas>
+      <div id="hud"><span id="hudTitle"></span><span id="hudStatus"></span></div>
+      <div id="notices" aria-live="polite"></div>
+      <div id="stageTools">
+        <button id="btnReset" class="btn small">Reset view</button>
+        <button id="btnShow" class="btn small" hidden>Show interface</button>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <!-- BODIES -->
+      <section class="card">
+        <h2>Bodies</h2>
+        <label class="field"><span>System</span>
+          <select id="selSystem"></select>
+        </label>
+        <div class="pair">
+          <label class="field"><span>Body A</span><select id="selA"></select></label>
+          <button id="btnSwap" class="btn icon" title="Swap A and B" aria-label="Swap A and B">&#8646;</button>
+          <label class="field"><span>Body B</span><select id="selB"></select></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span>Model</span>
+            <select id="selModel">
+              <option value="real">Real orbits</option>
+              <option value="ideal">Ideal circles</option>
+            </select>
+          </label>
+          <label class="field"><span>Start date (UTC)</span>
+            <input type="date" id="inpStart" min="1000-01-01" max="4000-12-31">
+          </label>
+        </div>
+        <canvas id="map" aria-label="System map. Click a body to select it."></canvas>
+        <p class="hint" id="mapHint">Click bodies on the map to pick them. Ring spacing is compressed for clarity.</p>
+      </section>
+
+      <!-- DURATION -->
+      <section class="card">
+        <h2>Duration</h2>
+        <div class="seg" role="tablist">
+          <button id="segCycles" class="on" role="tab">Cycles</button>
+          <button id="segCustom" role="tab">Custom</button>
+        </div>
+        <div id="cycleBox">
+          <p class="hint">Each cycle ends with both bodies back near where they started. Deviation is how far from the start position the worse of the two ends up.</p>
+          <div id="cycleList" role="radiogroup" aria-label="Cycle presets"></div>
+        </div>
+        <div id="customBox" hidden>
+          <div class="row2">
+            <label class="field"><span>Duration</span><input type="number" id="inpCustomVal" min="0.01" step="any" value="8"></label>
+            <label class="field"><span>Unit</span>
+              <select id="selCustomUnit"><option value="days">days</option><option value="years" selected>years</option></select>
+            </label>
+          </div>
+          <div id="customInfo" class="callout"></div>
+        </div>
+        <label class="field inline">
+          <span>Show cycles within</span>
+          <input type="number" id="inpTol" min="1" max="15" step="0.5" value="6"> <span class="unit">&deg; deviation</span>
+        </label>
+      </section>
+
+      <!-- DENSITY -->
+      <section class="card">
+        <h2>Line density</h2>
+        <div class="driverRow">
+          <label for="sldDensity">Slider sets</label>
+          <select id="selDriver">
+            <option value="lines">Lines</option>
+            <option value="step">Step (days per line)</option>
+            <option value="cycle">Lines per synodic cycle</option>
+            <option value="motion">Degrees per line</option>
+          </select>
+        </div>
+        <input type="range" id="sldDensity" min="0" max="1000" step="1" value="500">
+        <div class="grid4">
+          <label class="field"><span>Lines</span><input type="number" id="fLines" min="2" step="1"></label>
+          <label class="field"><span>Days / line</span><input type="number" id="fStep" min="0" step="any"></label>
+          <label class="field"><span>Per cycle</span><input type="number" id="fCycle" min="0" step="any"></label>
+          <label class="field"><span>&deg; / line</span><input type="number" id="fMotion" min="0" step="any"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="chkHigh"> Allow up to 250,000 lines (slower)</label>
+        <dl class="readouts" id="readouts"></dl>
+      </section>
+
+      <!-- APPEARANCE -->
+      <section class="card">
+        <h2>Appearance</h2>
+        <div class="row2">
+          <label class="field"><span>Colour</span>
+            <select id="selColorMode"><option value="time">By time (palette)</option><option value="single">Single colour</option></select>
+          </label>
+          <label class="field" id="palField"><span>Palette</span><select id="selPalette"></select></label>
+          <label class="field" id="singleField" hidden><span>Line colour</span><input type="color" id="inpLineColor" value="#9ad7ff"></label>
+        </div>
+        <label class="field"><span>Framing</span>
+          <select id="selFraming">
+            <option value="auto">Auto (crop to inner orbit when sizes differ a lot)</option>
+            <option value="both">Both orbits</option>
+            <option value="inner">Inner orbit region</option>
+          </select>
+        </label>
+        <label class="field"><span>Thickness <output id="outThick"></output></span><input type="range" id="sldThick" min="0.2" max="4" step="0.1" value="1"></label>
+        <label class="field"><span>Opacity <output id="outOp"></output></span><input type="range" id="sldOp" min="0.005" max="1" step="0.005" value="0.2"></label>
+        <label class="check"><input type="checkbox" id="chkAutoOp" checked> Auto opacity (keeps brightness steady as line count changes)</label>
+        <div class="row2">
+          <label class="field"><span>Background</span><input type="color" id="inpBg" value="#07080d"></label>
+          <label class="check pad"><input type="checkbox" id="chkAdd" checked> Glow (additive blend)</label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="chkOrbits" checked> Orbit tracks</label>
+          <label class="check"><input type="checkbox" id="chkCenter" checked> Centre body</label>
+          <label class="check"><input type="checkbox" id="chkMarkers" checked> Start / end markers</label>
+        </div>
+        <button id="btnResetAppearance" class="btn small">Reset appearance</button>
+      </section>
+
+      <!-- EXPORT -->
+      <section class="card">
+        <h2>Export PNG</h2>
+        <label class="field"><span>Size</span>
+          <select id="selExport">
+            <option value="3000x3000">Square 3000 &times; 3000</option>
+            <option value="6000x6000">Square 6000 &times; 6000</option>
+            <option value="1080x1080">Square 1080 &times; 1080</option>
+            <option value="3840x2160">Wallpaper 3840 &times; 2160</option>
+            <option value="custom">Custom&hellip;</option>
+          </select>
+        </label>
+        <div class="row2" id="exportCustom" hidden>
+          <label class="field"><span>Width px</span><input type="number" id="expW" min="200" max="12000" value="4000"></label>
+          <label class="field"><span>Height px</span><input type="number" id="expH" min="200" max="12000" value="4000"></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="chkTransparent"> Transparent background</label>
+          <label class="check"><input type="checkbox" id="chkLabels"> Title and details</label>
+        </div>
+        <button id="btnExport" class="btn primary">Export PNG</button>
+        <p class="hint" id="exportHint"></p>
+      </section>
+
+      <section class="card about">
+        <h2>About the accuracy</h2>
+        <p>Real orbits use <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a>, which is accurate to about one arcminute: under a pixel at typical export sizes. This is a design tool, not a research ephemeris.</p>
+        <p>Positions outside roughly 1700&ndash;2200 are extrapolated and flagged. Cycle deviations are measured from real positions at your start date, and an approximate cycle is never called exact.</p>
+        <p>Ideal circles uses circular, flat, constant-speed orbits with the real periods: the textbook version of each rose.</p>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="vendor/astronomy.browser.min.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/positions.js"></script>
+<script src="js/closure.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
